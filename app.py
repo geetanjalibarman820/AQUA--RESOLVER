@@ -5,6 +5,7 @@ import hmac
 import os
 import re
 import secrets
+import sqlite3
 
 from flask import (
     Flask,
@@ -17,7 +18,7 @@ from flask import (
     session,
     url_for,
 )
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import check_password_hash
 
 from db import (
     PROBLEM_TYPES,
@@ -26,6 +27,7 @@ from db import (
     URGENCY_LEVELS,
     URGENCY_ORDER,
     get_db,
+    hash_password,
     init_db,
     now_str,
     parse_ts,
@@ -326,6 +328,18 @@ def not_found(error):
     ), 404
 
 
+@app.errorhandler(500)
+def internal_error(error):
+    """Log unexpected exceptions and render a clean 500 error page."""
+    app.logger.exception("Unhandled server error: %s", error)
+    return render_template(
+        "error.html",
+        code=500,
+        title="Server Error",
+        message="Something went wrong while processing your request. Please try again.",
+    ), 500
+
+
 # ============================================================
 # Public & Authentication Routes
 # ============================================================
@@ -431,15 +445,20 @@ def register():
                 flash("An account with this email already exists. Please log in.", "error")
                 return render_template("register.html", form_data=form_data), 400
 
-            cur = conn.execute(
-                """
-                INSERT INTO users (name, email, password_hash, role, hostel_or_unit, phone, is_active, created_at)
-                VALUES (?, ?, ?, 'student', ?, ?, 1, ?)
-                """,
-                (name, email, generate_password_hash(password), hostel_or_unit, phone, now_str()),
-            )
-            new_user_id = cur.lastrowid
-            conn.commit()
+            try:
+                cur = conn.execute(
+                    """
+                    INSERT INTO users (name, email, password_hash, role, hostel_or_unit, phone, is_active, created_at)
+                    VALUES (?, ?, ?, 'student', ?, ?, 1, ?)
+                    """,
+                    (name, email, hash_password(password), hostel_or_unit, phone, now_str()),
+                )
+                new_user_id = cur.lastrowid
+                conn.commit()
+            except sqlite3.IntegrityError:
+                conn.rollback()
+                flash("An account with this email already exists. Please log in.", "error")
+                return render_template("register.html", form_data=form_data), 400
         finally:
             conn.close()
 
@@ -1122,14 +1141,19 @@ def add_user():
             flash("A user with this email address already exists.", "error")
             return redirect(url_for("admin_users"))
 
-        conn.execute(
-            """
-            INSERT INTO users (name, email, password_hash, role, hostel_or_unit, phone, is_active, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-            """,
-            (name, email, generate_password_hash(password), role, hostel_or_unit, phone, now_str()),
-        )
-        conn.commit()
+        try:
+            conn.execute(
+                """
+                INSERT INTO users (name, email, password_hash, role, hostel_or_unit, phone, is_active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+                """,
+                (name, email, hash_password(password), role, hostel_or_unit, phone, now_str()),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            flash("A user with this email address already exists.", "error")
+            return redirect(url_for("admin_users"))
     finally:
         conn.close()
 

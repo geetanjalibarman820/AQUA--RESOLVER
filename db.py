@@ -60,6 +60,11 @@ def parse_ts(ts_str):
     return datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
 
 
+def hash_password(raw_password):
+    """Hash a password using PBKDF2-SHA256 for broad Linux/Render compatibility and low memory."""
+    return generate_password_hash(raw_password, method="pbkdf2:sha256")
+
+
 def get_db():
     """Open a SQLite connection configured with row factory and foreign keys."""
     db_path = get_db_path()
@@ -69,7 +74,6 @@ def get_db():
     conn = sqlite3.connect(db_path, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA journal_mode = WAL;")
     return conn
 
 
@@ -77,6 +81,7 @@ def init_db():
     """Create tables if missing and seed initial demo data on first run."""
     conn = get_db()
     try:
+        conn.execute("PRAGMA journal_mode = WAL;")
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -172,11 +177,14 @@ def init_db():
             """
         )
 
+        conn.execute("BEGIN IMMEDIATE")
         existing_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         if existing_users == 0:
             _seed_demo_data(conn)
 
         conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
     finally:
         conn.close()
 
@@ -213,7 +221,7 @@ def _seed_demo_data(conn):
             INSERT INTO users (name, email, password_hash, role, hostel_or_unit, phone, is_active, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 1, ?)
             """,
-            (name, email, generate_password_hash(raw_pw), role, unit, phone, t_72h),
+            (name, email, hash_password(raw_pw), role, unit, phone, t_72h),
         )
         user_ids[email] = cur.lastrowid
 
