@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AquaResolver{% endblock %} — Campus Water Complaint System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar {% if current_user %}role-border-{{ current_user.role }}{% endif %}">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 3C18 3 7 15.2 7 22.5C7 28.58 11.92 33 18 33C24.08 33 29 28.58 29 22.5C29 15.2 18 3 18 3Z" fill="#06B6D4" stroke="#E0F2FE" stroke-width="2"/>
+          <path d="M13.5 23C13.5 25.5 15.4 27.5 18 27.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>
+          AquaResolver
+          <span class="brand-sub">Campus &amp; Hostel Water Complaint System</span>
+        </span>
+      </a>
+
+      {% if current_user %}
+        <nav class="nav-links" aria-label="Primary Navigation">
+          {% if current_user.role == 'student' %}
+            <a class="nav-link {% if request.endpoint == 'student_dashboard' %}active{% endif %}" href="{{ url_for('student_dashboard') }}">Student Dashboard</a>
+          {% elif current_user.role == 'admin' %}
+            <a class="nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+            <a class="nav-link {% if request.endpoint == 'admin_locations' %}active{% endif %}" href="{{ url_for('admin_locations') }}">Locations</a>
+            <a class="nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}" href="{{ url_for('admin_users') }}">Users &amp; Maintenance Staff</a>
+          {% elif current_user.role == 'maintenance_staff' %}
+            <a class="nav-link {% if request.endpoint == 'maintenance_dashboard' %}active{% endif %}" href="{{ url_for('maintenance_dashboard') }}">Maintenance Staff Dashboard</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+
+      <div class="header-actions">
+        <button type="button" id="theme-toggle" class="btn btn-sm btn-ghost">Dark Mode</button>
+
+        {% if current_user %}
+          <div class="user-pill">
+            <span>{{ current_user.name }}</span>
+            <span class="role-badge role-badge-{{ current_user.role }}">{{ current_role_label }}</span>
+            {% if unread_notifications_count > 0 %}
+              <span class="badge badge-overdue" title="Unread notifications">{{ unread_notifications_count }} new</span>
+            {% endif %}
+          </div>
+
+          <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-sm btn-ghost">Logout</button>
+          </form>
+        {% else %}
+          <a class="btn btn-sm btn-ghost" href="{{ url_for('login') }}">Login</a>
+          <a class="btn btn-sm btn-aqua" href="{{ url_for('register') }}">Student Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category if category in ['success', 'error', 'warning'] else 'warning' }}">
+              {{ msg }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    AquaResolver &bull; Water Complaint Tracking for Student, Admin &amp; Maintenance Staff
+  </footer>
+</body>
+</html>

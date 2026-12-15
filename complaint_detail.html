@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}{{ complaint.complaint_code }} — Complaint Details{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:0.9rem;">
+  {% if current_user.role == 'student' %}
+    <a href="{{ url_for('student_dashboard') }}" class="btn btn-sm btn-outline">&larr; Back to Student Dashboard</a>
+  {% elif current_user.role == 'admin' %}
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-sm btn-outline">&larr; Back to Admin Dashboard</a>
+  {% elif current_user.role == 'maintenance_staff' %}
+    <a href="{{ url_for('maintenance_dashboard') }}" class="btn btn-sm btn-outline">&larr; Back to Maintenance Staff Dashboard</a>
+  {% endif %}
+</div>
+
+<section class="card {% if complaint.is_overdue %}overdue-card{% endif %}">
+  <div class="complaint-head">
+    <div>
+      <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+        <span class="code-pill" style="font-size:1rem;">{{ complaint.complaint_code }}</span>
+        <span class="badge badge-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span>
+        <span class="badge badge-urgency-{{ complaint.urgency|lower }}">{{ complaint.urgency }} Urgency</span>
+        {% if complaint.is_overdue %}
+          <span class="badge badge-overdue">OVERDUE &gt;48h ({{ complaint.age_display }})</span>
+        {% endif %}
+      </div>
+      <h1 style="margin:0.2rem 0 0.25rem; font-size:1.45rem;">{{ complaint.problem_type }}</h1>
+      <p class="helper-text">Reported on {{ complaint.created_at }} UTC &bull; Open duration: {{ complaint.age_display }}</p>
+    </div>
+
+    <div>
+      {% if complaint.assigned_staff_name %}
+        <span class="role-badge role-badge-soft-maintenance_staff">Maintenance Staff: {{ complaint.assigned_staff_name }}</span>
+      {% else %}
+        <span class="badge badge-submitted">Not yet assigned to Maintenance Staff</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "_pipe_tracker.html" %}
+
+  <div class="location-box">
+    <div style="font-weight:700; margin-bottom:0.4rem; font-size:0.9rem;">Reported Location Details</div>
+    <div class="location-grid">
+      <div><span class="helper-text">Location Name</span><br><strong>{{ complaint.location_name }}</strong></div>
+      <div><span class="helper-text">Block</span><br><strong>{{ complaint.location_block }}</strong></div>
+      <div><span class="helper-text">Floor</span><br><strong>{{ complaint.location_floor }}</strong></div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top:0.9rem;">
+    <div>
+      <div class="helper-text" style="font-weight:600;">Issue Description</div>
+      <p style="margin:0.25rem 0 0;">{{ complaint.description }}</p>
+    </div>
+    <div>
+      <div class="helper-text" style="font-weight:600;">Reported By (Student)</div>
+      <p style="margin:0.25rem 0 0;">
+        <strong>{{ complaint.student_name }}</strong> ({{ complaint.student_email }})
+        {% if complaint.student_unit %}<br><span class="helper-text">{{ complaint.student_unit }}</span>{% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if complaint.resolution_remarks %}
+    <div class="staff-reply" style="margin-top:1rem;">
+      <strong>Resolution Remarks (Maintenance Staff):</strong>
+      <p style="margin:0.25rem 0 0;">{{ complaint.resolution_remarks }}</p>
+      {% if complaint.resolved_at %}
+        <div class="helper-text" style="font-size:0.8rem; margin-top:0.25rem;">Resolved at {{ complaint.resolved_at }} UTC</div>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+
+<!-- Role-Specific Action Panels -->
+{% if current_user.role == 'admin' and complaint.status != 'Resolved' %}
+  <section class="card">
+    <h2 class="card-title">Assign to Maintenance Staff</h2>
+    <form method="post" action="{{ url_for('assign_complaint', code=complaint.complaint_code) }}" class="form-row" style="align-items:end;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="assign-staff">Select Maintenance Staff Member</label>
+        <select id="assign-staff" name="staff_id" required>
+          <option value="">-- Choose Maintenance Staff --</option>
+          {% for member in maintenance_staff_list %}
+            <option value="{{ member.id }}" {% if complaint.assigned_staff_id == member.id %}selected{% endif %}>
+              {{ member.name }} ({{ member.open_jobs or 0 }} open {{ 'job' if (member.open_jobs or 0) == 1 else 'jobs' }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary btn-lg">
+          {% if complaint.assigned_staff_id %}Reassign to Maintenance Staff{% else %}Assign to Maintenance Staff{% endif %}
+        </button>
+      </div>
+    </form>
+  </section>
+{% endif %}
+
+{% if current_user.role == 'maintenance_staff' %}
+  <section class="card" style="border-top:4px solid var(--copper-500);">
+    <h2 class="card-title">Maintenance Staff Work Controls</h2>
+
+    {% if complaint.status == 'Assigned' %}
+      <p class="helper-text" style="margin-bottom:0.85rem;">
+        Step 1: Verify the reported location (<strong>{{ complaint.location_name }}, {{ complaint.location_block }}, {{ complaint.location_floor }}</strong>) and mark the complaint as <strong>In Progress</strong> so the student is notified.
+      </p>
+      <form method="post" action="{{ url_for('start_work', code=complaint.complaint_code) }}" style="margin-bottom:1.1rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-copper btn-lg">Start Work (Move to In Progress)</button>
+      </form>
+    {% endif %}
+
+    {% if complaint.status in ['Assigned', 'In Progress'] %}
+      <div class="grid-2">
+        <form method="post" action="{{ url_for('save_remarks', code=complaint.complaint_code) }}" style="border:1px solid var(--border); padding:1rem; border-radius:12px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-group">
+            <label for="remarks-draft">Add / Update Work Remarks</label>
+            <textarea id="remarks-draft" name="resolution_remarks" rows="3" minlength="5" required placeholder="Note inspection findings or repair steps taken so far...">{{ complaint.resolution_remarks }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-outline">Save Remarks</button>
+        </form>
+
+        {% if complaint.status == 'In Progress' %}
+          <form method="post" action="{{ url_for('resolve_complaint', code=complaint.complaint_code) }}" style="border:1px solid #16a34a; padding:1rem; border-radius:12px; background:var(--surface-alt);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-group">
+              <label for="resolve-remarks">Final Resolution Remarks (Required to Resolve)</label>
+              <textarea id="resolve-remarks" name="resolution_remarks" rows="3" minlength="5" required placeholder="Describe what was fixed before marking Resolved...">{{ complaint.resolution_remarks }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-success btn-lg" style="width:100%;">Mark Complaint as Resolved</button>
+          </form>
+        {% else %}
+          <div style="border:1px dashed var(--border); padding:1rem; border-radius:12px; display:flex; align-items:center;">
+            <p class="helper-text" style="margin:0;">Click <strong>Start Work (Move to In Progress)</strong> first, then you can enter final remarks and resolve this complaint.</p>
+          </div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="flash flash-success" style="margin:0;">
+        This complaint is <strong>Resolved</strong>. The student has been notified.
+      </div>
+    {% endif %}
+  </section>
+{% endif %}
+
+<div class="two-col">
+  <!-- Follow-Up Thread -->
+  <section class="card">
+    <h2 class="card-title">Follow-Ups</h2>
+
+    {% if followups %}
+      {% for fu in followups %}
+        <div class="followup-item">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+            <strong>{{ fu.student_name }} (Student)</strong>
+            <span class="helper-text" style="font-size:0.8rem;">{{ fu.created_at }} UTC</span>
+          </div>
+          <p style="margin:0;">{{ fu.message }}</p>
+
+          {% if fu.staff_response %}
+            <div class="staff-reply">
+              <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+                <strong>{{ fu.responder_name or 'Maintenance Staff' }} (Maintenance Staff)</strong>
+                <span class="helper-text" style="font-size:0.8rem;">{{ fu.responded_at }} UTC</span>
+              </div>
+              <p style="margin:0.25rem 0 0;">{{ fu.staff_response }}</p>
+            </div>
+          {% elif current_user.role == 'maintenance_staff' and complaint.status != 'Resolved' %}
+            <form method="post" action="{{ url_for('respond_followup', followup_id=fu.id) }}" style="margin-top:0.75rem;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-group" style="margin-bottom:0.5rem;">
+                <label for="resp-{{ fu.id }}">Respond to Student Follow-Up</label>
+                <textarea id="resp-{{ fu.id }}" name="staff_response" rows="2" minlength="3" required placeholder="Send update to the student while work continues..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-sm btn-copper">Send Response</button>
+            </form>
+          {% else %}
+            <div class="helper-text" style="font-size:0.82rem; margin-top:0.45rem;">Awaiting Maintenance Staff response.</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="helper-text">No follow-ups have been sent for this complaint yet.</p>
+    {% endif %}
+
+    {% if current_user.role == 'student' %}
+      {% if complaint.status != 'Resolved' %}
+        <form method="post" action="{{ url_for('post_followup', code=complaint.complaint_code) }}" style="margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-group">
+            <label for="followup-msg">Send a Follow-Up</label>
+            <textarea id="followup-msg" name="message" rows="3" minlength="3" maxlength="1000" required placeholder="Ask for an update or share new details while this issue is open..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-aqua">Send Follow-Up</button>
+        </form>
+      {% else %}
+        <p class="helper-text" style="margin-top:0.75rem; border-top:1px solid var(--border); padding-top:0.75rem;">
+          Follow-ups are disabled because this complaint is already Resolved.
+        </p>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <!-- History Timeline & Feedback -->
+  <div>
+    <section class="card">
+      <h2 class="card-title">Status Timeline</h2>
+      <ul class="timeline">
+        {% for entry in history %}
+          <li>
+            <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+              <span class="badge badge-{{ entry.status|lower|replace(' ', '-') }}">{{ entry.status }}</span>
+              <strong>{{ entry.changed_by_name }}</strong>
+              <span class="helper-text" style="font-size:0.8rem;">({{ entry.changed_by_role }})</span>
+            </div>
+            <div style="margin:0.2rem 0;">{{ entry.note }}</div>
+            <div class="helper-text" style="font-size:0.78rem;">{{ entry.created_at }} UTC</div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Student Feedback</h2>
+      {% if complaint.feedback_rating %}
+        <div>
+          <div style="font-size:1.25rem; color:#f59e0b; margin-bottom:0.25rem;">
+            {% for i in range(complaint.feedback_rating) %}&#9733;{% endfor %}{% for i in range(5 - complaint.feedback_rating) %}&#9734;{% endfor %}
+            <strong style="color:var(--text); font-size:1rem;">({{ complaint.feedback_rating }}/5)</strong>
+          </div>
+          <p style="margin:0.25rem 0;">{{ complaint.feedback_comment or 'No written comment provided.' }}</p>
+          <div class="helper-text" style="font-size:0.8rem;">Submitted {{ complaint.feedback_created_at }} UTC</div>
+        </div>
+      {% elif current_user.role == 'student' and complaint.status == 'Resolved' %}
+        <p class="helper-text" style="margin-bottom:0.8rem;">Your complaint is resolved! Rate the repair quality from 1 to 5 stars.</p>
+        <form method="post" action="{{ url_for('submit_feedback', code=complaint.complaint_code) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" id="rating-value" name="rating" value="5">
+
+          <label>Rating</label>
+          <div class="star-picker" role="group" aria-label="Star rating">
+            {% for s in [1, 2, 3, 4, 5] %}
+              <button type="button" class="star-btn" data-rating="{{ s }}" aria-label="{{ s }} star">&#9733;</button>
+            {% endfor %}
+          </div>
+
+          <div class="form-group">
+            <label for="feedback-comment">Comment (optional)</label>
+            <textarea id="feedback-comment" name="comment" rows="3" maxlength="1000" placeholder="How was the repair experience?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-success btn-lg" style="width:100%;">Submit Feedback</button>
+        </form>
+      {% elif complaint.status != 'Resolved' %}
+        <p class="helper-text" style="margin:0;">Feedback becomes available once the complaint is marked <strong>Resolved</strong>.</p>
+      {% else %}
+        <p class="helper-text" style="margin:0;">The student has not submitted feedback yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

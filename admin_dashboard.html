@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-hero hero-admin">
+  <div>
+    <span class="role-badge role-badge-soft-admin" style="margin-bottom:0.4rem;">Admin</span>
+    <h1>Admin Control Center</h1>
+    <p class="helper-text">Monitor campus water complaints, assign work to Maintenance Staff, track &gt;48h overdue jobs, and review student feedback.</p>
+  </div>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <a href="{{ url_for('admin_locations') }}" class="btn btn-outline">Manage Locations</a>
+    <a href="{{ url_for('admin_users') }}" class="btn btn-primary">Users &amp; Maintenance Staff</a>
+  </div>
+</section>
+
+<!-- Top KPI Cards -->
+<section class="stats-grid" aria-label="Admin statistics">
+  <div class="stat-card accent-blue">
+    <div class="stat-label">Total Complaints</div>
+    <div class="stat-value">{{ stats.total }}</div>
+  </div>
+  <div class="stat-card accent-aqua">
+    <div class="stat-label">Submitted</div>
+    <div class="stat-value">{{ stats.status_counts['Submitted'] }}</div>
+  </div>
+  <div class="stat-card accent-blue">
+    <div class="stat-label">Assigned</div>
+    <div class="stat-value">{{ stats.status_counts['Assigned'] }}</div>
+  </div>
+  <div class="stat-card accent-copper">
+    <div class="stat-label">In Progress</div>
+    <div class="stat-value">{{ stats.status_counts['In Progress'] }}</div>
+  </div>
+  <div class="stat-card accent-green">
+    <div class="stat-label">Resolved</div>
+    <div class="stat-value">{{ stats.status_counts['Resolved'] }}</div>
+  </div>
+  <div class="stat-card accent-danger">
+    <div class="stat-label">Overdue (&gt;48h)</div>
+    <div class="stat-value">{{ stats.overdue_count }}</div>
+  </div>
+  <div class="stat-card accent-aqua">
+    <div class="stat-label">Average Rating</div>
+    <div class="stat-value">
+      {% if stats.avg_rating is not none %}
+        {{ stats.avg_rating }} / 5
+      {% else %}
+        N/A
+      {% endif %}
+    </div>
+    <div class="helper-text" style="font-size:0.78rem;">{{ stats.rating_count }} review(s)</div>
+  </div>
+</section>
+
+<div class="two-col">
+  <!-- Breakdown by Problem Type & Maintenance Staff Workload -->
+  <section class="card">
+    <h2 class="card-title">Complaints by Problem Type</h2>
+    <div class="stats-grid" style="margin-bottom:0; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));">
+      {% for pt, cnt in stats.problem_counts.items() %}
+        <a href="{{ url_for('admin_dashboard', problem_type=pt) }}" class="stat-card" style="text-decoration:none; padding:0.75rem 0.9rem;">
+          <div class="stat-label">{{ pt }}</div>
+          <div class="stat-value" style="font-size:1.4rem;">{{ cnt }}</div>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <span>Maintenance Staff Open Jobs</span>
+      <a href="{{ url_for('admin_users') }}" class="btn btn-sm btn-outline">Manage Maintenance Staff</a>
+    </div>
+    {% if maintenance_staff_list %}
+      <div class="notif-list">
+        {% for member in maintenance_staff_list %}
+          <div class="notif-item" style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <div>
+              <strong>{{ member.name }}</strong>
+              <span class="role-badge role-badge-soft-maintenance_staff" style="margin-left:0.35rem;">Maintenance Staff</span>
+              <div class="helper-text" style="font-size:0.8rem;">{{ member.hostel_or_unit or member.email }}</div>
+            </div>
+            <span class="code-pill">{{ member.open_jobs or 0 }} open {{ 'job' if (member.open_jobs or 0) == 1 else 'jobs' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="helper-text">No active Maintenance Staff accounts found.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Filter & Complaints Table -->
+<section class="card">
+  <div class="card-title">
+    <span>All Water Complaints ({{ complaints|length }})</span>
+    {% if filters.status != 'all' or filters.problem_type != 'all' or filters.urgency != 'all' or filters.staff_id != 'all' or filters.overdue == '1' or filters.q %}
+      <a href="{{ url_for('admin_dashboard') }}" class="btn btn-sm btn-outline">Clear Filters</a>
+    {% endif %}
+  </div>
+
+  <form method="get" action="{{ url_for('admin_dashboard') }}" style="margin-bottom:1.1rem;">
+    <div class="form-row">
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-q">Search</label>
+        <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="ID (AR1001), location, student...">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-status">Status</label>
+        <select id="f-status" name="status">
+          <option value="all">All Statuses</option>
+          {% for st in status_flow %}
+            <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-problem">Problem Type</label>
+        <select id="f-problem" name="problem_type">
+          <option value="all">All Problems</option>
+          {% for pt in problem_types %}
+            <option value="{{ pt }}" {% if filters.problem_type == pt %}selected{% endif %}>{{ pt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-urgency">Urgency</label>
+        <select id="f-urgency" name="urgency">
+          <option value="all">All Urgencies</option>
+          {% for urg in urgency_levels %}
+            <option value="{{ urg }}" {% if filters.urgency == urg %}selected{% endif %}>{{ urg }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-staff">Maintenance Staff</label>
+        <select id="f-staff" name="staff_id">
+          <option value="all">All Maintenance Staff</option>
+          <option value="unassigned" {% if filters.staff_id == 'unassigned' %}selected{% endif %}>Unassigned</option>
+          {% for member in maintenance_staff_list %}
+            <option value="{{ member.id }}" {% if filters.staff_id == (member.id|string) %}selected{% endif %}>{{ member.name }} ({{ member.open_jobs or 0 }} open)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="f-overdue">Overdue (&gt;48h)</label>
+        <select id="f-overdue" name="overdue">
+          <option value="">All</option>
+          <option value="1" {% if filters.overdue == '1' %}selected{% endif %}>Only Overdue (&gt;48h)</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:0.75rem;">
+      <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+    </div>
+  </form>
+
+  {% if complaints %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID &amp; Age</th>
+            <th>Issue &amp; Location</th>
+            <th>Student</th>
+            <th>Status</th>
+            <th>Assign to Maintenance Staff</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for complaint in complaints %}
+            <tr>
+              <td>
+                <span class="code-pill">{{ complaint.complaint_code }}</span><br>
+                <span class="badge badge-urgency-{{ complaint.urgency|lower }}" style="margin-top:0.35rem;">{{ complaint.urgency }}</span>
+                {% if complaint.is_overdue %}
+                  <div style="margin-top:0.3rem;"><span class="badge badge-overdue">Overdue &gt;48h</span></div>
+                {% endif %}
+                <div class="helper-text" style="font-size:0.78rem; margin-top:0.25rem;">{{ complaint.age_display }}</div>
+              </td>
+              <td>
+                <strong>{{ complaint.problem_type }}</strong><br>
+                <span class="helper-text">{{ complaint.location_name }} ({{ complaint.location_block }}, {{ complaint.location_floor }})</span>
+                <div style="font-size:0.86rem; margin-top:0.3rem;">{{ complaint.description[:110] }}{% if complaint.description|length > 110 %}...{% endif %}</div>
+              </td>
+              <td>{{ complaint.student_name }}</td>
+              <td>
+                <span class="badge badge-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span>
+                {% if complaint.feedback_rating %}
+                  <div class="helper-text" style="font-size:0.8rem; margin-top:0.3rem;">Rated {{ complaint.feedback_rating }}/5 &#9733;</div>
+                {% endif %}
+              </td>
+              <td style="min-width:230px;">
+                {% if complaint.status != 'Resolved' %}
+                  <form method="post" action="{{ url_for('assign_complaint', code=complaint.complaint_code) }}" style="display:flex; gap:0.4rem; flex-direction:column;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <select name="staff_id" aria-label="Assign to Maintenance Staff for {{ complaint.complaint_code }}" required>
+                      <option value="">-- Assign to Maintenance Staff --</option>
+                      {% for member in maintenance_staff_list %}
+                        <option value="{{ member.id }}" {% if complaint.assigned_staff_id == member.id %}selected{% endif %}>
+                          {{ member.name }} ({{ member.open_jobs or 0 }} open {{ 'job' if (member.open_jobs or 0) == 1 else 'jobs' }})
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-copper">
+                      {% if complaint.assigned_staff_id %}Reassign{% else %}Assign{% endif %}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="helper-text">{{ complaint.assigned_staff_name or 'N/A' }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <a class="btn btn-sm btn-outline" href="{{ url_for('complaint_detail', code=complaint.complaint_code) }}">Open</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3 style="margin-top:0;">No complaints match your filters</h3>
+      <p style="margin-bottom:0;">Try clearing filters or selecting a broader status.</p>
+    </div>
+  {% endif %}
+</section>
+
+<div class="two-col">
+  <!-- Student Feedback Section -->
+  <section class="card">
+    <h2 class="card-title">Student Feedback ({{ feedback_list|length }})</h2>
+    {% if feedback_list %}
+      <div class="notif-list">
+        {% for fb in feedback_list %}
+          <div class="notif-item">
+            <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+              <div>
+                <a href="{{ url_for('complaint_detail', code=fb.complaint_code) }}" class="code-pill">{{ fb.complaint_code }}</a>
+                <strong>{{ fb.problem_type }}</strong>
+              </div>
+              <span style="color:#f59e0b; font-weight:700;">{{ fb.rating }}/5 &#9733;</span>
+            </div>
+            <p style="margin:0.35rem 0;">{{ fb.comment or 'No written comment.' }}</p>
+            <div class="helper-text" style="font-size:0.8rem;">
+              Student: {{ fb.student_name }} &bull; Maintenance Staff: {{ fb.assigned_staff_name or 'N/A' }} &bull; {{ fb.location_name }}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0;">No student feedback has been submitted yet.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Admin Alerts -->
+  <section class="card">
+    <div class="card-title">
+      <span>Admin Alerts</span>
+      {% if unread_notifications_count > 0 %}
+        <form method="post" action="{{ url_for('mark_notifications_read') }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-sm btn-outline">Mark all read</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if recent_notifications %}
+      <div class="notif-list">
+        {% for notif in recent_notifications %}
+          <div class="notif-item {% if notif.is_read == 0 %}unread{% endif %}">
+            <div>{{ notif.message }}</div>
+            <div class="helper-text" style="font-size:0.78rem; margin-top:0.25rem; display:flex; justify-content:space-between;">
+              <span>{{ notif.created_at }} UTC</span>
+              {% if notif.complaint_code %}
+                <a href="{{ url_for('complaint_detail', code=notif.complaint_code) }}">View {{ notif.complaint_code }}</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="helper-text">No alerts yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div>
+    <span class="role-badge role-badge-soft-student" style="margin-bottom:0.4rem;">Student</span>
+    <h1>Welcome, {{ current_user.name }}</h1>
+    <p class="helper-text">Report campus or hostel water problems, track live repair progress, send follow-ups, and rate resolved jobs.</p>
+  </div>
+  <a href="#report-form" class="btn btn-primary btn-lg">+ Report Water Issue</a>
+</section>
+
+<section class="stats-grid" aria-label="Complaint status summary">
+  <div class="stat-card accent-aqua">
+    <div class="stat-label">Total Reported</div>
+    <div class="stat-value">{{ counts.Total }}</div>
+  </div>
+  <div class="stat-card accent-blue">
+    <div class="stat-label">Submitted</div>
+    <div class="stat-value">{{ counts['Submitted'] }}</div>
+  </div>
+  <div class="stat-card accent-blue">
+    <div class="stat-label">Assigned</div>
+    <div class="stat-value">{{ counts['Assigned'] }}</div>
+  </div>
+  <div class="stat-card accent-copper">
+    <div class="stat-label">In Progress</div>
+    <div class="stat-value">{{ counts['In Progress'] }}</div>
+  </div>
+  <div class="stat-card accent-green">
+    <div class="stat-label">Resolved</div>
+    <div class="stat-value">{{ counts['Resolved'] }}</div>
+  </div>
+</section>
+
+<div class="two-col">
+  <section id="report-form" class="card">
+    <h2 class="card-title">Report a Water Issue</h2>
+    <p class="helper-text" style="margin-bottom:1rem;">Each submission receives a unique complaint ID (like <code>AR1007</code>) and notifies the Admin immediately.</p>
+
+    <form method="post" action="{{ url_for('submit_complaint') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="location_id">Location (Building / Block / Floor)</label>
+        <select id="location_id" name="location_id" required>
+          <option value="">-- Select campus location --</option>
+          {% for loc in locations %}
+            <option value="{{ loc.id }}">{{ loc.name }} — {{ loc.block }}, {{ loc.floor }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="problem_type">Problem Type</label>
+          <select id="problem_type" name="problem_type" required>
+            <option value="">-- Select problem --</option>
+            {% for pt in problem_types %}
+              <option value="{{ pt }}">{{ pt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="urgency">Urgency</label>
+          <select id="urgency" name="urgency" required>
+            {% for urg in urgency_levels %}
+              <option value="{{ urg }}" {% if urg == 'Medium' %}selected{% endif %}>{{ urg }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="description">Problem Description</label>
+        <textarea id="description" name="description" rows="4" minlength="10" maxlength="2000" required placeholder="Describe exact tap, sink, room, or water issue details (at least 10 characters)..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Submit Water Complaint</button>
+    </form>
+  </section>
+
+  <aside class="card">
+    <div class="card-title">
+      <span>Alerts &amp; Status Updates</span>
+      {% if unread_notifications_count > 0 %}
+        <form method="post" action="{{ url_for('mark_notifications_read') }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-sm btn-outline">Mark all read</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if recent_notifications %}
+      <div class="notif-list">
+        {% for notif in recent_notifications %}
+          <div class="notif-item {% if notif.is_read == 0 %}unread{% endif %}">
+            <div>{{ notif.message }}</div>
+            <div class="helper-text" style="font-size:0.78rem; margin-top:0.25rem; display:flex; justify-content:space-between; gap:0.5rem;">
+              <span>{{ notif.created_at }} UTC</span>
+              {% if notif.complaint_code %}
+                <a href="{{ url_for('complaint_detail', code=notif.complaint_code) }}">View {{ notif.complaint_code }}</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0;">No alerts yet. Status changes on your complaints will appear here.</p>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+
+<section class="card" style="margin-top:0.5rem;">
+  <div class="card-title">
+    <span>My Complaint History</span>
+    <span class="helper-text">{{ complaints|length }} shown</span>
+  </div>
+
+  <div class="tab-bar">
+    <a class="tab-btn {% if status_filter == 'all' %}active{% endif %}" href="{{ url_for('student_dashboard') }}">All ({{ counts.Total }})</a>
+    {% for st in status_flow %}
+      <a class="tab-btn {% if status_filter == st %}active{% endif %}" href="{{ url_for('student_dashboard', status=st) }}">{{ st }} ({{ counts[st] }})</a>
+    {% endfor %}
+  </div>
+
+  {% if complaints %}
+    {% for complaint in complaints %}
+      <article class="complaint-card {% if complaint.is_overdue %}overdue-card{% endif %}">
+        <div class="complaint-head">
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <span class="code-pill">{{ complaint.complaint_code }}</span>
+            <strong style="font-size:1.05rem;">{{ complaint.problem_type }}</strong>
+            <span class="badge badge-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span>
+            <span class="badge badge-urgency-{{ complaint.urgency|lower }}">{{ complaint.urgency }} Urgency</span>
+            {% if complaint.is_overdue %}
+              <span class="badge badge-overdue">Overdue (&gt;48h)</span>
+            {% endif %}
+          </div>
+
+          <a class="btn btn-sm btn-primary" href="{{ url_for('complaint_detail', code=complaint.complaint_code) }}">
+            {% if complaint.status == 'Resolved' and not complaint.feedback_rating %}
+              Rate &amp; View Details
+            {% else %}
+              Track &amp; Follow Up
+            {% endif %}
+          </a>
+        </div>
+
+        <div class="meta-row">
+          <span><strong>Location:</strong> {{ complaint.location_name }} ({{ complaint.location_block }}, {{ complaint.location_floor }})</span>
+          <span><strong>Maintenance Staff:</strong> {{ complaint.assigned_staff_name or 'Awaiting assignment' }}</span>
+          <span><strong>Age:</strong> {{ complaint.age_display }}</span>
+          {% if complaint.followup_count %}
+            <span><strong>Follow-ups:</strong> {{ complaint.followup_count }}</span>
+          {% endif %}
+          {% if complaint.feedback_rating %}
+            <span><strong>Your Rating:</strong> {{ complaint.feedback_rating }}/5 &#9733;</span>
+          {% endif %}
+        </div>
+
+        <p style="margin:0.35rem 0 0.5rem;">{{ complaint.description }}</p>
+
+        {% include "_pipe_tracker.html" %}
+      </article>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
+      <h3 style="margin-top:0;">No complaints in this view</h3>
+      <p style="margin-bottom:0;">Use the "Report a Water Issue" form above whenever you spot leakage, low pressure, dirty water, or supply issues.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

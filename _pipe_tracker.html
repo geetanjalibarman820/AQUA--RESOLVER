@@ -1,0 +1,14 @@
+<div class="pipe-tracker" aria-label="Complaint progress tracker">
+  <div class="pipe-channel">
+    <div class="pipe-water {% if complaint.status == 'Resolved' %}resolved{% endif %}" style="width: {{ complaint.pipe_fill_percent }}%;"></div>
+  </div>
+  <div class="pipe-steps">
+    {% for step_name in status_flow %}
+      {% set idx = loop.index %}
+      <div class="pipe-step {% if idx < complaint.status_step or complaint.status == 'Resolved' %}done{% elif idx == complaint.status_step %}active{% endif %}">
+        <span class="pipe-valve">{% if idx < complaint.status_step or complaint.status == 'Resolved' %}&#10003;{% else %}{{ idx }}{% endif %}</span>
+        <span>{{ step_name }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>

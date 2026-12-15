@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Manage Locations — Admin{% endblock %}
+
+{% block content %}
+<section class="page-hero hero-admin">
+  <div>
+    <span class="role-badge role-badge-soft-admin" style="margin-bottom:0.4rem;">Admin</span>
+    <h1>Manage Campus &amp; Hostel Locations</h1>
+    <p class="helper-text">Add new water complaint locations with block and floor details, or deactivate retired locations.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline">&larr; Admin Dashboard</a>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <h2 class="card-title">Add New Location</h2>
+    <form method="post" action="{{ url_for('add_location') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="loc-name">Location Name</label>
+        <input type="text" id="loc-name" name="name" placeholder="e.g. Ganga Hostel Drinking Cooler" required minlength="2">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="loc-block">Block / Wing</label>
+          <input type="text" id="loc-block" name="block" placeholder="e.g. Block C" required>
+        </div>
+        <div class="form-group">
+          <label for="loc-floor">Floor</label>
+          <input type="text" id="loc-floor" name="floor" placeholder="e.g. 2nd Floor" required>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Add Location</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Configured Locations ({{ locations|length }})</h2>
+    {% if locations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Location Name</th>
+              <th>Block &amp; Floor</th>
+              <th>Complaints</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for loc in locations %}
+              <tr>
+                <td><strong>{{ loc.name }}</strong></td>
+                <td>{{ loc.block }}, {{ loc.floor }}</td>
+                <td>{{ loc.open_complaints or 0 }} open / {{ loc.total_complaints }} total</td>
+                <td>
+                  {% if loc.is_active == 1 %}
+                    <span class="badge badge-resolved">Active</span>
+                  {% else %}
+                    <span class="badge badge-urgency-low">Inactive</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <form method="post" action="{{ url_for('toggle_location', loc_id=loc.id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm {% if loc.is_active == 1 %}btn-danger-outline{% else %}btn-aqua{% endif %}">
+                      {% if loc.is_active == 1 %}Deactivate{% else %}Activate{% endif %}
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No locations added yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

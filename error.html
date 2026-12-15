@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — {{ title }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:600px; margin:2rem auto; text-align:center; padding:2rem;">
+  <div class="code-pill" style="display:inline-block; margin-bottom:0.75rem;">HTTP {{ code }}</div>
+  <h1 style="margin:0 0 0.5rem;">{{ title }}</h1>
+  <p class="helper-text" style="margin-bottom:1.4rem;">{{ message }}</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Home</a>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Users & Maintenance Staff — Admin{% endblock %}
+
+{% block content %}
+<section class="page-hero hero-admin">
+  <div>
+    <span class="role-badge role-badge-soft-admin" style="margin-bottom:0.4rem;">Admin</span>
+    <h1>Manage Users &amp; Maintenance Staff</h1>
+    <p class="helper-text">Add new Maintenance Staff or Student accounts, view open workloads, and activate or deactivate accounts.</p>
+  </div>
+  <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline">&larr; Admin Dashboard</a>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <h2 class="card-title">Add Student or Maintenance Staff</h2>
+    <form method="post" action="{{ url_for('add_user') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="u-role">Role</label>
+        <select id="u-role" name="role" required>
+          <option value="maintenance_staff">Maintenance Staff</option>
+          <option value="student">Student</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="u-name">Full Name</label>
+        <input type="text" id="u-name" name="name" placeholder="e.g. Kavita Joshi" required minlength="2">
+      </div>
+
+      <div class="form-group">
+        <label for="u-email">Campus Email</label>
+        <input type="email" id="u-email" name="email" placeholder="kavita@aquaresolver.edu" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="u-unit">Specialty / Hostel (optional)</label>
+          <input type="text" id="u-unit" name="hostel_or_unit" placeholder="e.g. Pump House / Hostel A">
+        </div>
+        <div class="form-group">
+          <label for="u-phone">Phone (optional)</label>
+          <input type="text" id="u-phone" name="phone" placeholder="9876543210">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="u-pw">Initial Password (min 6 chars)</label>
+        <input type="password" id="u-pw" name="password" required minlength="6">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Create Account</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <span>Accounts Directory ({{ users|length }})</span>
+    </div>
+
+    <div class="tab-bar">
+      <a class="tab-btn {% if role_filter == 'all' %}active{% endif %}" href="{{ url_for('admin_users') }}">All</a>
+      <a class="tab-btn {% if role_filter == 'maintenance_staff' %}active{% endif %}" href="{{ url_for('admin_users', role='maintenance_staff') }}">Maintenance Staff</a>
+      <a class="tab-btn {% if role_filter == 'student' %}active{% endif %}" href="{{ url_for('admin_users', role='student') }}">Student</a>
+      <a class="tab-btn {% if role_filter == 'admin' %}active{% endif %}" href="{{ url_for('admin_users', role='admin') }}">Admin</a>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name &amp; Email</th>
+            <th>Role</th>
+            <th>Open Jobs / Reports</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>
+                <strong>{{ u.name }}</strong><br>
+                <span class="helper-text">{{ u.email }}</span>
+                {% if u.hostel_or_unit %}<div class="helper-text" style="font-size:0.8rem;">{{ u.hostel_or_unit }}</div>{% endif %}
+              </td>
+              <td>
+                <span class="role-badge role-badge-soft-{{ u.role }}">{{ u.role_label }}</span>
+              </td>
+              <td>{{ u.open_jobs or 0 }}</td>
+              <td>
+                {% if u.is_active == 1 %}
+                  <span class="badge badge-resolved">Active</span>
+                {% else %}
+                  <span class="badge badge-urgency-low">Deactivated</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if u.role != 'admin' %}
+                  <form method="post" action="{{ url_for('toggle_user', target_id=u.id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm {% if u.is_active == 1 %}btn-danger-outline{% else %}btn-aqua{% endif %}">
+                      {% if u.is_active == 1 %}Deactivate{% else %}Reactivate{% endif %}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="helper-text">Protected</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

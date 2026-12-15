@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+  <section class="card">
+    <h1 style="margin-top:0;">Sign in to AquaResolver</h1>
+    <p class="helper-text" style="margin-bottom:1.1rem;">
+      Log in as a <strong>Student</strong>, <strong>Admin</strong>, or <strong>Maintenance Staff</strong> member using your campus account.
+    </p>
+
+    <form method="post" action="{{ url_for('login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="login-email">Campus Email</label>
+        <input type="email" id="login-email" name="email" value="{{ entered_email }}" placeholder="name@aquaresolver.edu" required>
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" name="password" placeholder="Enter your password" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Sign In</button>
+    </form>
+
+    <p class="helper-text" style="margin-top:1rem; text-align:center;">
+      New student on campus? <a href="{{ url_for('register') }}">Create a Student account</a>
+    </p>
+  </section>
+
+  <aside class="demo-box">
+    <h2 style="margin-top:0; font-size:1.1rem;">Demo accounts</h2>
+    <p class="helper-text" style="margin-bottom:0.85rem;">
+      Click <strong>Use</strong> on any role below to fill the login form automatically.
+    </p>
+
+    <div class="demo-item">
+      <div>
+        <span class="role-badge role-badge-soft-student">Student</span><br>
+        <strong>Aarav Sharma</strong><br>
+        <code>aarav@aquaresolver.edu</code> / <code>student123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-aqua" data-demo-email="aarav@aquaresolver.edu" data-demo-password="student123">Use</button>
+    </div>
+
+    <div class="demo-item">
+      <div>
+        <span class="role-badge role-badge-soft-student">Student</span><br>
+        <strong>Priya Nair</strong><br>
+        <code>priya@aquaresolver.edu</code> / <code>student123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-aqua" data-demo-email="priya@aquaresolver.edu" data-demo-password="student123">Use</button>
+    </div>
+
+    <div class="demo-item">
+      <div>
+        <span class="role-badge role-badge-soft-admin">Admin</span><br>
+        <strong>Dr. Ananya Verma</strong><br>
+        <code>admin@aquaresolver.edu</code> / <code>admin123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" data-demo-email="admin@aquaresolver.edu" data-demo-password="admin123">Use</button>
+    </div>
+
+    <div class="demo-item">
+      <div>
+        <span class="role-badge role-badge-soft-maintenance_staff">Maintenance Staff</span><br>
+        <strong>Ramesh Kumar</strong><br>
+        <code>ramesh@aquaresolver.edu</code> / <code>maintenance123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-copper" data-demo-email="ramesh@aquaresolver.edu" data-demo-password="maintenance123">Use</button>
+    </div>
+
+    <div class="demo-item">
+      <div>
+        <span class="role-badge role-badge-soft-maintenance_staff">Maintenance Staff</span><br>
+        <strong>Sunita Meena</strong><br>
+        <code>sunita@aquaresolver.edu</code> / <code>maintenance123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-copper" data-demo-email="sunita@aquaresolver.edu" data-demo-password="maintenance123">Use</button>
+    </div>
+
+    <div class="demo-item" style="margin-bottom:0;">
+      <div>
+        <span class="role-badge role-badge-soft-maintenance_staff">Maintenance Staff</span><br>
+        <strong>Imran Khan</strong><br>
+        <code>imran@aquaresolver.edu</code> / <code>maintenance123</code>
+      </div>
+      <button type="button" class="btn btn-sm btn-copper" data-demo-email="imran@aquaresolver.edu" data-demo-password="maintenance123">Use</button>
+    </div>
+  </aside>
+</div>
+{% endblock %}

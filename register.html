@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Student Registration{% endblock %}
+
+{% block content %}
+<div style="max-width:560px; margin:1.5rem auto;">
+  <section class="card">
+    <span class="role-badge role-badge-soft-student" style="margin-bottom:0.5rem;">Student</span>
+    <h1 style="margin:0.2rem 0 0.35rem;">Register as a Student</h1>
+    <p class="helper-text" style="margin-bottom:1.1rem;">
+      Create your AquaResolver account to report campus or hostel water issues and track repairs in real time.
+    </p>
+
+    <form method="post" action="{{ url_for('register') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="form-group">
+        <label for="reg-name">Full Name</label>
+        <input type="text" id="reg-name" name="name" value="{{ form_data.name }}" placeholder="e.g. Rohan Verma" required minlength="2">
+      </div>
+
+      <div class="form-group">
+        <label for="reg-email">Campus Email</label>
+        <input type="email" id="reg-email" name="email" value="{{ form_data.email }}" placeholder="rohan@campus.edu" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="reg-unit">Hostel / Room (optional)</label>
+          <input type="text" id="reg-unit" name="hostel_or_unit" value="{{ form_data.hostel_or_unit }}" placeholder="e.g. Kaveri Hostel - 305">
+        </div>
+        <div class="form-group">
+          <label for="reg-phone">Phone (optional)</label>
+          <input type="text" id="reg-phone" name="phone" value="{{ form_data.phone }}" placeholder="e.g. 9876543210">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="reg-pw">Password (min 6 chars)</label>
+          <input type="password" id="reg-pw" name="password" required minlength="6">
+        </div>
+        <div class="form-group">
+          <label for="reg-confirm">Confirm Password</label>
+          <input type="password" id="reg-confirm" name="confirm_password" required minlength="6">
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Create Student Account</button>
+    </form>
+
+    <p class="helper-text" style="margin-top:1rem; text-align:center;">
+      Already registered? <a href="{{ url_for('login') }}">Log in here</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

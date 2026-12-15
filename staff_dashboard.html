@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Maintenance Staff Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-hero hero-maintenance_staff">
+  <div>
+    <span class="role-badge role-badge-soft-maintenance_staff" style="margin-bottom:0.4rem;">Maintenance Staff</span>
+    <h1>Maintenance Staff Dashboard</h1>
+    <p class="helper-text">
+      Welcome, <strong>{{ current_user.name }}</strong> ({{ current_user.hostel_or_unit or 'Campus Water Maintenance' }}). Jobs below are sorted by highest urgency and oldest first.
+    </p>
+  </div>
+</section>
+
+<section class="stats-grid" aria-label="Maintenance Staff job counts">
+  <div class="stat-card accent-copper">
+    <div class="stat-label">Open Jobs</div>
+    <div class="stat-value">{{ counts.open }}</div>
+  </div>
+  <div class="stat-card accent-green">
+    <div class="stat-label">Resolved Jobs</div>
+    <div class="stat-value">{{ counts.resolved }}</div>
+  </div>
+  <div class="stat-card accent-danger">
+    <div class="stat-label">Overdue (&gt;48h)</div>
+    <div class="stat-value">{{ counts.overdue }}</div>
+  </div>
+  <div class="stat-card accent-aqua">
+    <div class="stat-label">Total Assigned</div>
+    <div class="stat-value">{{ counts.total }}</div>
+  </div>
+</section>
+
+<div class="two-col">
+  <section>
+    <div class="card">
+      <div class="card-title">
+        <span>Assigned Complaints Queue</span>
+        <span class="helper-text">Sorted: Most Urgent &rarr; Oldest First</span>
+      </div>
+
+      <div class="tab-bar">
+        <a class="tab-btn {% if view_tab == 'open' %}active{% endif %}" href="{{ url_for('maintenance_dashboard', view='open') }}">Open Jobs ({{ counts.open }})</a>
+        <a class="tab-btn {% if view_tab == 'overdue' %}active{% endif %}" href="{{ url_for('maintenance_dashboard', view='overdue') }}">Overdue &gt;48h ({{ counts.overdue }})</a>
+        <a class="tab-btn {% if view_tab == 'resolved' %}active{% endif %}" href="{{ url_for('maintenance_dashboard', view='resolved') }}">Resolved Jobs ({{ counts.resolved }})</a>
+        <a class="tab-btn {% if view_tab == 'all' %}active{% endif %}" href="{{ url_for('maintenance_dashboard', view='all') }}">All ({{ counts.total }})</a>
+      </div>
+
+      {% if jobs %}
+        {% for complaint in jobs %}
+          <article class="complaint-card {% if complaint.is_overdue %}overdue-card{% endif %}">
+            <div class="complaint-head">
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <span class="code-pill">{{ complaint.complaint_code }}</span>
+                <strong>{{ complaint.problem_type }}</strong>
+                <span class="badge badge-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span>
+                <span class="badge badge-urgency-{{ complaint.urgency|lower }}">{{ complaint.urgency }} Urgency</span>
+                {% if complaint.is_overdue %}
+                  <span class="badge badge-overdue">OVERDUE &gt;48h ({{ complaint.age_display }})</span>
+                {% endif %}
+                {% if complaint.pending_followups > 0 %}
+                  <span class="badge badge-in-progress">{{ complaint.pending_followups }} follow-up awaiting reply</span>
+                {% endif %}
+              </div>
+              <a class="btn btn-sm btn-copper" href="{{ url_for('complaint_detail', code=complaint.complaint_code) }}">Open Job &amp; Update</a>
+            </div>
+
+            <div class="location-box">
+              <div class="location-grid">
+                <div><span class="helper-text">Location Name</span><br><strong>{{ complaint.location_name }}</strong></div>
+                <div><span class="helper-text">Block</span><br><strong>{{ complaint.location_block }}</strong></div>
+                <div><span class="helper-text">Floor</span><br><strong>{{ complaint.location_floor }}</strong></div>
+              </div>
+            </div>
+
+            <p style="margin:0.4rem 0 0.5rem;">{{ complaint.description }}</p>
+
+            <div class="meta-row">
+              <span><strong>Reported by Student:</strong> {{ complaint.student_name }}{% if complaint.student_unit %} ({{ complaint.student_unit }}){% endif %}</span>
+              <span><strong>Age:</strong> {{ complaint.age_display }}</span>
+              <span><strong>Created:</strong> {{ complaint.created_at }} UTC</span>
+            </div>
+
+            {% include "_pipe_tracker.html" %}
+          </article>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <h3 style="margin-top:0;">No jobs in this queue</h3>
+          <p style="margin-bottom:0;">Assigned complaints for you will appear here automatically when an Admin assigns them.</p>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <aside class="card">
+    <div class="card-title">
+      <span>Maintenance Staff Alerts</span>
+      {% if unread_notifications_count > 0 %}
+        <form method="post" action="{{ url_for('mark_notifications_read') }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-sm btn-outline">Mark all read</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if recent_notifications %}
+      <div class="notif-list">
+        {% for notif in recent_notifications %}
+          <div class="notif-item {% if notif.is_read == 0 %}unread{% endif %}">
+            <div>{{ notif.message }}</div>
+            <div class="helper-text" style="font-size:0.78rem; margin-top:0.25rem; display:flex; justify-content:space-between; gap:0.5rem;">
+              <span>{{ notif.created_at }} UTC</span>
+              {% if notif.complaint_code %}
+                <a href="{{ url_for('complaint_detail', code=notif.complaint_code) }}">Open {{ notif.complaint_code }}</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0;">No notifications yet.</p>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
